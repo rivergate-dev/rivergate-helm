@@ -1,0 +1,141 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "rivergate.fullname" . }}-api
+  labels:
+    {{- include "rivergate.labels" . | nindent 4 }}
+    app.kubernetes.io/component: api
+spec:
+  replicas: {{ .Values.api.replicas }}
+  selector:
+    matchLabels:
+      {{- include "rivergate.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: api
+  template:
+    metadata:
+      labels:
+        {{- include "rivergate.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: api
+    spec:
+      serviceAccountName: {{ include "rivergate.fullname" . }}-api
+      automountServiceAccountToken: false
+      imagePullSecrets:
+        {{- toYaml .Values.imagePullSecrets | nindent 8 }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      nodeSelector:
+        {{- toYaml .Values.nodeSelector | nindent 8 }}
+      tolerations:
+        {{- toYaml .Values.tolerations | nindent 8 }}
+      affinity:
+        {{- toYaml .Values.affinity | nindent 8 }}
+      initContainers:
+        - name: prepare-root-key-files
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command:
+            - /bin/sh
+            - -ec
+            - |
+              mkdir /prepared-root-keys/root-keys
+              for source in /source-root-keys/*; do
+                [ -f "$source" ] || continue
+                cp -L "$source" "/prepared-root-keys/root-keys/${source##*/}"
+              done
+              chmod 0700 /prepared-root-keys/root-keys
+              find /prepared-root-keys/root-keys -type f -exec chmod 0600 {} +
+          securityContext:
+            runAsUser: 10001
+            runAsGroup: 10001
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: root-key-source
+              mountPath: /source-root-keys
+              readOnly: true
+            - name: root-keys
+              mountPath: /prepared-root-keys
+      containers:
+        - name: api
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["/app/rivergate-server"]
+          envFrom:
+            - configMapRef:
+                name: {{ include "rivergate.fullname" . }}-config
+          env:
+            - name: HTTP_ADDR
+              value: ":8080"
+            - name: METRICS_ADDR
+              value: ":9464"
+            {{- if .Values.worker.healthURL }}
+            - name: WORKER_HEALTH_URL
+              value: {{ .Values.worker.healthURL | quote }}
+            {{- end }}
+            - name: DATABASE_USER
+              valueFrom:
+                secretKeyRef:
+                  name: {{ required "database.existingSecret is required" .Values.database.existingSecret }}
+                  key: {{ .Values.database.usernameKey }}
+          ports:
+            - name: http
+              containerPort: 8080
+            - name: metrics
+              containerPort: 9464
+          startupProbe:
+            httpGet:
+              path: /health/live
+              port: http
+            periodSeconds: 3
+            failureThreshold: 30
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: http
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: http
+            periodSeconds: 10
+          resources:
+            {{- toYaml .Values.api.resources | nindent 12 }}
+          securityContext:
+            {{- toYaml .Values.containerSecurityContext | nindent 12 }}
+          volumeMounts:
+            - name: database-password
+              mountPath: /run/secrets/database_password
+              subPath: database_password
+              readOnly: true
+            - name: redis-password
+              mountPath: /run/secrets/redis_password
+              subPath: redis_password
+              readOnly: true
+            - name: root-keys
+              mountPath: /run/rivergate
+              readOnly: true
+      volumes:
+        - name: database-password
+          secret:
+            secretName: {{ required "database.existingSecret is required" .Values.database.existingSecret }}
+            defaultMode: 0440
+            items:
+              - key: {{ .Values.database.passwordKey }}
+                path: database_password
+        - name: redis-password
+          secret:
+            secretName: {{ required "redis.existingSecret is required" .Values.redis.existingSecret }}
+            defaultMode: 0440
+            items:
+              - key: {{ .Values.redis.passwordKey }}
+                path: redis_password
+        - name: root-keys
+          emptyDir:
+            medium: Memory
+            sizeLimit: 16Mi
+        - name: root-key-source
+          secret:
+            secretName: {{ required "keyMaterial.rootKeySecret is required" .Values.keyMaterial.rootKeySecret }}
+            defaultMode: 0440

@@ -1,0 +1,9 @@
+apiVersion: v2
+name: rivergate
+description: Rivergate API, background worker, and authenticated dashboard
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+home: https://rivergate.dev
+sources:
+  - https://github.com/rivergate-dev/rivergate

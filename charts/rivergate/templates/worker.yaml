@@ -1,0 +1,150 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "rivergate.fullname" . }}-worker
+  labels:
+    {{- include "rivergate.labels" . | nindent 4 }}
+    app.kubernetes.io/component: worker
+spec:
+  replicas: {{ .Values.worker.replicas }}
+  selector:
+    matchLabels:
+      {{- include "rivergate.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: worker
+  template:
+    metadata:
+      labels:
+        {{- include "rivergate.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: worker
+    spec:
+      serviceAccountName: {{ include "rivergate.fullname" . }}-worker
+      automountServiceAccountToken: false
+      imagePullSecrets:
+        {{- toYaml .Values.imagePullSecrets | nindent 8 }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      nodeSelector:
+        {{- toYaml .Values.nodeSelector | nindent 8 }}
+      tolerations:
+        {{- toYaml .Values.tolerations | nindent 8 }}
+      affinity:
+        {{- toYaml .Values.affinity | nindent 8 }}
+      initContainers:
+        - name: prepare-private-key-files
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command:
+            - /bin/sh
+            - -ec
+            - |
+              mkdir /prepared-root-keys/root-keys
+              for source in /source-root-keys/*; do
+                [ -f "$source" ] || continue
+                cp -L "$source" "/prepared-root-keys/root-keys/${source##*/}"
+              done
+              cp -L /source-audit-key/audit_signing_key /prepared-audit-key/audit_signing_key
+              chmod 0700 /prepared-root-keys/root-keys
+              find /prepared-root-keys/root-keys /prepared-audit-key -type f -exec chmod 0600 {} +
+          securityContext:
+            runAsUser: 10001
+            runAsGroup: 10001
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: root-key-source
+              mountPath: /source-root-keys
+              readOnly: true
+            - name: audit-signing-key-source
+              mountPath: /source-audit-key
+              readOnly: true
+            - name: root-keys
+              mountPath: /prepared-root-keys
+            - name: audit-signing-key
+              mountPath: /prepared-audit-key
+      containers:
+        - name: worker
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["/app/rivergate-worker"]
+          envFrom:
+            - configMapRef:
+                name: {{ include "rivergate.fullname" . }}-config
+          env:
+            - name: WORKER_HEALTH_ADDR
+              value: ":8081"
+            - name: WORKER_METRICS_ADDR
+              value: ":9464"
+            - name: AUDIT_SIGNING_KEY_FILE
+              value: /run/secrets/audit_signing_key
+            - name: DATABASE_USER
+              valueFrom:
+                secretKeyRef:
+                  name: {{ required "database.existingSecret is required" .Values.database.existingSecret }}
+                  key: {{ .Values.database.usernameKey }}
+          ports:
+            - name: health
+              containerPort: 8081
+            - name: metrics
+              containerPort: 9464
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: health
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: health
+            periodSeconds: 10
+          resources:
+            {{- toYaml .Values.worker.resources | nindent 12 }}
+          securityContext:
+            {{- toYaml .Values.containerSecurityContext | nindent 12 }}
+          volumeMounts:
+            - name: database-password
+              mountPath: /run/secrets/database_password
+              subPath: database_password
+              readOnly: true
+            - name: redis-password
+              mountPath: /run/secrets/redis_password
+              subPath: redis_password
+              readOnly: true
+            - name: root-keys
+              mountPath: /run/rivergate
+              readOnly: true
+            - name: audit-signing-key
+              mountPath: /run/secrets/audit_signing_key
+              subPath: audit_signing_key
+              readOnly: true
+      volumes:
+        - name: database-password
+          secret:
+            secretName: {{ required "database.existingSecret is required" .Values.database.existingSecret }}
+            defaultMode: 0440
+            items:
+              - key: {{ .Values.database.passwordKey }}
+                path: database_password
+        - name: redis-password
+          secret:
+            secretName: {{ required "redis.existingSecret is required" .Values.redis.existingSecret }}
+            defaultMode: 0440
+            items:
+              - key: {{ .Values.redis.passwordKey }}
+                path: redis_password
+        - name: root-keys
+          emptyDir:
+            medium: Memory
+            sizeLimit: 16Mi
+        - name: audit-signing-key
+          emptyDir:
+            medium: Memory
+            sizeLimit: 1Mi
+        - name: audit-signing-key-source
+          secret:
+            secretName: {{ required "keyMaterial.auditSigningKeySecret is required" .Values.keyMaterial.auditSigningKeySecret }}
+            defaultMode: 0440
+            items:
+              - key: {{ .Values.keyMaterial.auditSigningKey }}
+                path: audit_signing_key

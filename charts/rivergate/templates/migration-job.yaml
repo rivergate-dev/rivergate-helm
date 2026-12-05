@@ -1,0 +1,68 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "rivergate.fullname" . }}-migrate
+  labels:
+    {{- include "rivergate.labels" . | nindent 4 }}
+    app.kubernetes.io/component: migration
+  annotations:
+    helm.sh/hook: pre-install,pre-upgrade
+    helm.sh/hook-weight: "-10"
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  backoffLimit: {{ .Values.migration.backoffLimit }}
+  activeDeadlineSeconds: {{ .Values.migration.activeDeadlineSeconds }}
+  ttlSecondsAfterFinished: {{ .Values.migration.ttlSecondsAfterFinished }}
+  template:
+    metadata:
+      labels:
+        {{- include "rivergate.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: migration
+    spec:
+      restartPolicy: Never
+      serviceAccountName: {{ include "rivergate.fullname" . }}-migration
+      automountServiceAccountToken: false
+      imagePullSecrets:
+        {{- toYaml .Values.imagePullSecrets | nindent 8 }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: migrate
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["/app/rivergate-migrate"]
+          envFrom:
+            - configMapRef:
+                name: {{ include "rivergate.fullname" . }}-config
+          env:
+            - name: DATABASE_USER
+              valueFrom:
+                secretKeyRef:
+                  name: {{ required "database.existingSecret is required" .Values.database.existingSecret }}
+                  key: {{ .Values.database.migrationUsernameKey }}
+          securityContext:
+            {{- toYaml .Values.containerSecurityContext | nindent 12 }}
+          volumeMounts:
+            - name: database-password
+              mountPath: /run/secrets/database_password
+              subPath: database_password
+              readOnly: true
+            - name: redis-password
+              mountPath: /run/secrets/redis_password
+              subPath: redis_password
+              readOnly: true
+      volumes:
+        - name: database-password
+          secret:
+            secretName: {{ required "database.existingSecret is required" .Values.database.existingSecret }}
+            defaultMode: 0440
+            items:
+              - key: {{ .Values.database.migrationPasswordKey }}
+                path: database_password
+        - name: redis-password
+          secret:
+            secretName: {{ required "redis.existingSecret is required" .Values.redis.existingSecret }}
+            defaultMode: 0440
+            items:
+              - key: {{ .Values.redis.passwordKey }}
+                path: redis_password

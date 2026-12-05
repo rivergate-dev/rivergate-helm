@@ -1,0 +1,85 @@
+nameOverride: ""
+fullnameOverride: ""
+imagePullSecrets: []
+image:
+  repository: ghcr.io/rivergate-dev/rivergate
+  tag: "0.1.0"
+  pullPolicy: IfNotPresent
+dashboard:
+  image:
+    repository: ghcr.io/rivergate-dev/rivergate-dashboard
+    tag: "0.1.0"
+    pullPolicy: IfNotPresent
+  replicas: 2
+  resources:
+    requests: { cpu: 50m, memory: 64Mi }
+    limits: { cpu: 500m, memory: 256Mi }
+api:
+  replicas: 2
+  resources:
+    requests: { cpu: 100m, memory: 128Mi }
+    limits: { cpu: "2", memory: 1Gi }
+worker:
+  replicas: 1
+  healthURL: ""
+  resources:
+    requests: { cpu: 100m, memory: 128Mi }
+    limits: { cpu: "2", memory: 1Gi }
+migration:
+  backoffLimit: 3
+  activeDeadlineSeconds: 600
+  ttlSecondsAfterFinished: 86400
+service:
+  apiPort: 8080
+  dashboardPort: 8080
+  metricsPort: 9464
+publicURL: https://rivergate.example.com
+database:
+  host: postgres.example.com
+  port: 5432
+  name: rivergate
+  sslMode: verify-full
+  existingSecret: rivergate-database
+  usernameKey: username
+  passwordKey: password
+  migrationUsernameKey: migration_username
+  migrationPasswordKey: migration_password
+redis:
+  address: redis.example.com:6379
+  database: 0
+  tls: true
+  existingSecret: rivergate-redis
+  passwordKey: password
+keyMaterial:
+  rootKeySecret: rivergate-root-keys
+  auditSigningKeySecret: rivergate-audit-signing-key
+  auditSigningKey: audit_signing_key
+dynamicCredentialAllowedTargets: []
+audit:
+  checkpointInterval: 5m
+metrics:
+  enabled: true
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  host: rivergate.example.com
+  tls:
+    enabled: true
+    secretName: rivergate-tls
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  runAsGroup: 10001
+  fsGroup: 10001
+  fsGroupChangePolicy: OnRootMismatch
+  seccompProfile:
+    type: RuntimeDefault
+containerSecurityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: [ALL]
+nodeSelector: {}
+tolerations: []
+affinity: {}

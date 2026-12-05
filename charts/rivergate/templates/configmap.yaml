@@ -1,0 +1,23 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "rivergate.fullname" . }}-config
+  labels:
+    {{- include "rivergate.labels" . | nindent 4 }}
+data:
+  RIVERGATE_ENV: production
+  LOG_LEVEL: info
+  LOG_FORMAT: json
+  DASHBOARD_URL: {{ .Values.publicURL | quote }}
+  DATABASE_HOST: {{ .Values.database.host | quote }}
+  DATABASE_PORT: {{ .Values.database.port | quote }}
+  DATABASE_NAME: {{ .Values.database.name | quote }}
+  DATABASE_SSLMODE: {{ .Values.database.sslMode | quote }}
+  DATABASE_PASSWORD_FILE: /run/secrets/database_password
+  REDIS_ADDR: {{ .Values.redis.address | quote }}
+  REDIS_DB: {{ .Values.redis.database | quote }}
+  REDIS_TLS: {{ .Values.redis.tls | quote }}
+  REDIS_PASSWORD_FILE: /run/secrets/redis_password
+  ROOT_KEY_DIR: /run/rivergate/root-keys
+  DYNAMIC_CREDENTIAL_ALLOWED_TARGETS: {{ join "," .Values.dynamicCredentialAllowedTargets | quote }}
+  AUDIT_CHECKPOINT_INTERVAL: {{ .Values.audit.checkpointInterval | quote }}
