@@ -4,7 +4,7 @@ This chart deploys the Rivergate API, background worker, migration job, and auth
 
 ## Required preparation
 
-1. Publish versioned application and dashboard images. The API image must contain `rivergate-server`, `rivergate-worker`, and `rivergate-migrate`; the dashboard image is built from `rivergate/dashboard/Dockerfile`.
+1. Publish versioned application and dashboard images. The API image must contain `rivergate-api`, `rivergate-worker`, and `rivergate-migrate`; the dashboard image is built from `rivergate/dashboard/Dockerfile`.
 2. Provision PostgreSQL and Redis. Rivergate is configured for PostgreSQL `verify-full` and Redis TLS by default.
 3. Create a Kubernetes Secret named by `database.existingSecret`, with runtime `username`/`password` and a separately privileged migration `migration_username`/`migration_password`.
 4. Create the Redis Secret named by `redis.existingSecret` with its configured password key.

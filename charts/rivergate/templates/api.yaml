@@ -61,7 +61,7 @@ spec:
         - name: api
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
-          command: ["/app/rivergate-server"]
+          command: ["/app/rivergate-api"]
           envFrom:
             - configMapRef:
                 name: {{ include "rivergate.fullname" . }}-config
