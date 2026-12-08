@@ -5,10 +5,10 @@ metadata:
   namespace: {{ .Release.Namespace }}
 rules:
   - apiGroups: ["rivergate.dev"]
-    resources: ["rivergatestores", "rivergatesecrets"]
+    resources: ["rivergatestores", "rivergatesecrets", "rivergatecertificates"]
     verbs: ["get", "list", "watch"]
   - apiGroups: ["rivergate.dev"]
-    resources: ["rivergatesecrets/status"]
+    resources: ["rivergatesecrets/status", "rivergatecertificates/status"]
     verbs: ["get", "patch", "update"]
   - apiGroups: [""]
     resources: ["secrets"]

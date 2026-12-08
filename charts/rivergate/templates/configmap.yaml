@@ -9,6 +9,7 @@ data:
   LOG_LEVEL: info
   LOG_FORMAT: json
   DASHBOARD_URL: {{ .Values.publicURL | quote }}
+  PUBLIC_BASE_URL: {{ .Values.publicURL | quote }}
   DATABASE_HOST: {{ .Values.database.host | quote }}
   DATABASE_PORT: {{ .Values.database.port | quote }}
   DATABASE_NAME: {{ .Values.database.name | quote }}
