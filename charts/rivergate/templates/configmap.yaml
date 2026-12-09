@@ -25,6 +25,7 @@ data:
   ROOT_KMS_KEY_VERSION: {{ .Values.rootKey.keyVersion | quote }}
   ROOT_KMS_AWS_REGION: {{ .Values.rootKey.awsRegion | quote }}
   ROOT_KMS_RETAINED_KEYS: {{ .Values.rootKey.retainedKeys | toJson | quote }}
+  ANUBIS_CRYPTO_MODE: {{ .Values.anubisCryptoMode | quote }}
   DYNAMIC_CREDENTIAL_ALLOWED_TARGETS: {{ join "," .Values.dynamicCredentialAllowedTargets | quote }}
   AUDIT_CHECKPOINT_INTERVAL: {{ .Values.audit.checkpointInterval | quote }}
   {{ if .Values.platform.backup.enabled }}

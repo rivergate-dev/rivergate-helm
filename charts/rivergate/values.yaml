@@ -61,6 +61,7 @@ rootKey:
   awsRegion: ""
   retainedKeys: []
   serviceAccountAnnotations: {}
+anubisCryptoMode: hybrid
 dynamicCredentialAllowedTargets: []
 audit:
   checkpointInterval: 5m
