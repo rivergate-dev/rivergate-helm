@@ -64,11 +64,11 @@ rootKey:
 dynamicCredentialAllowedTargets: []
 audit:
   checkpointInterval: 5m
-osiris:
+platform:
   backup:
     enabled: false
-    directory: /var/lib/rivergate/osiris-backups
-    keySecret: rivergate-osiris-backup-key
+    directory: /var/lib/rivergate/platform-backups
+    keySecret: rivergate-platform-backup-key
     keyName: backup_key
     interval: 24h
     retention: 14

@@ -27,10 +27,10 @@ data:
   ROOT_KMS_RETAINED_KEYS: {{ .Values.rootKey.retainedKeys | toJson | quote }}
   DYNAMIC_CREDENTIAL_ALLOWED_TARGETS: {{ join "," .Values.dynamicCredentialAllowedTargets | quote }}
   AUDIT_CHECKPOINT_INTERVAL: {{ .Values.audit.checkpointInterval | quote }}
-  {{ if .Values.osiris.backup.enabled }}
-  OSIRIS_BACKUP_DIR: {{ .Values.osiris.backup.directory | quote }}
-  OSIRIS_BACKUP_KEY_FILE: /run/secrets/osiris_backup_key
-  OSIRIS_BACKUP_INTERVAL: {{ .Values.osiris.backup.interval | quote }}
-  OSIRIS_BACKUP_RETENTION: {{ .Values.osiris.backup.retention | quote }}
-  OSIRIS_RESTORE_DATABASE: {{ .Values.osiris.backup.restoreDatabase | quote }}
+  {{ if .Values.platform.backup.enabled }}
+  PLATFORM_BACKUP_DIR: {{ .Values.platform.backup.directory | quote }}
+  PLATFORM_BACKUP_KEY_FILE: /run/secrets/platform_backup_key
+  PLATFORM_BACKUP_INTERVAL: {{ .Values.platform.backup.interval | quote }}
+  PLATFORM_BACKUP_RETENTION: {{ .Values.platform.backup.retention | quote }}
+  PLATFORM_RESTORE_DATABASE: {{ .Values.platform.backup.restoreDatabase | quote }}
   {{- end }}

@@ -30,18 +30,18 @@ spec:
       affinity:
         {{- toYaml .Values.affinity | nindent 8 }}
       initContainers:
-        {{- if .Values.osiris.backup.enabled }}
-        - name: prepare-osiris-backup-files
+        {{- if .Values.platform.backup.enabled }}
+        - name: prepare-platform-backup-files
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           command:
             - /bin/sh
             - -ec
             - |
-              mkdir -p /prepared-backups/osiris-backups
-              chmod 0700 /prepared-backups/osiris-backups
-              cp -L /source-backup-key/{{ .Values.osiris.backup.keyName }} /prepared-backup-key/osiris_backup_key
-              chmod 0600 /prepared-backup-key/osiris_backup_key
+              mkdir -p /prepared-backups/platform-backups
+              chmod 0700 /prepared-backups/platform-backups
+              cp -L /source-backup-key/{{ .Values.platform.backup.keyName }} /prepared-backup-key/platform_backup_key
+              chmod 0600 /prepared-backup-key/platform_backup_key
           securityContext:
             runAsUser: 10001
             runAsGroup: 10001
@@ -50,12 +50,12 @@ spec:
             capabilities:
               drop: [ALL]
           volumeMounts:
-            - name: osiris-backups
+            - name: platform-backups
               mountPath: /prepared-backups
-            - name: osiris-backup-key-source
+            - name: platform-backup-key-source
               mountPath: /source-backup-key
               readOnly: true
-            - name: osiris-backup-key
+            - name: platform-backup-key
               mountPath: /prepared-backup-key
         {{- end }}
         - name: prepare-private-key-files
@@ -135,12 +135,12 @@ spec:
           securityContext:
             {{- toYaml .Values.containerSecurityContext | nindent 12 }}
           volumeMounts:
-            {{- if .Values.osiris.backup.enabled }}
-            - name: osiris-backups
-              mountPath: {{ .Values.osiris.backup.directory | quote }}
-            - name: osiris-backup-key
-              mountPath: /run/secrets/osiris_backup_key
-              subPath: osiris_backup_key
+            {{- if .Values.platform.backup.enabled }}
+            - name: platform-backups
+              mountPath: {{ .Values.platform.backup.directory | quote }}
+            - name: platform-backup-key
+              mountPath: /run/secrets/platform_backup_key
+              subPath: platform_backup_key
               readOnly: true
             {{- end }}
             - name: database-password
@@ -159,21 +159,21 @@ spec:
               subPath: audit_signing_key
               readOnly: true
       volumes:
-        {{- if .Values.osiris.backup.enabled }}
-        - name: osiris-backups
+        {{- if .Values.platform.backup.enabled }}
+        - name: platform-backups
           persistentVolumeClaim:
-            claimName: {{ default (printf "%s-osiris-backups" (include "rivergate.fullname" .)) .Values.osiris.backup.existingClaim }}
-        - name: osiris-backup-key
+            claimName: {{ default (printf "%s-platform-backups" (include "rivergate.fullname" .)) .Values.platform.backup.existingClaim }}
+        - name: platform-backup-key
           emptyDir:
             medium: Memory
             sizeLimit: 1Mi
-        - name: osiris-backup-key-source
+        - name: platform-backup-key-source
           secret:
-            secretName: {{ required "osiris.backup.keySecret is required when OSIRIS backups are enabled" .Values.osiris.backup.keySecret }}
+            secretName: {{ required "platform.backup.keySecret is required when platform recovery backups are enabled" .Values.platform.backup.keySecret }}
             defaultMode: 0440
             items:
-              - key: {{ .Values.osiris.backup.keyName }}
-                path: {{ .Values.osiris.backup.keyName }}
+              - key: {{ .Values.platform.backup.keyName }}
+                path: {{ .Values.platform.backup.keyName }}
         {{- end }}
         - name: database-password
           secret:

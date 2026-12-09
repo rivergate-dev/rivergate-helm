@@ -1,0 +1,17 @@
+{{- if and .Values.platform.backup.enabled (not .Values.platform.backup.existingClaim) }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "rivergate.fullname" . }}-platform-backups
+  labels:
+    {{- include "rivergate.labels" . | nindent 4 }}
+spec:
+  accessModes:
+    {{- toYaml .Values.platform.backup.accessModes | nindent 4 }}
+  {{- if .Values.platform.backup.storageClassName }}
+  storageClassName: {{ .Values.platform.backup.storageClassName | quote }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.platform.backup.size | quote }}
+{{- end }}
