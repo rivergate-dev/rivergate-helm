@@ -54,9 +54,29 @@ keyMaterial:
   rootKeySecret: rivergate-root-keys
   auditSigningKeySecret: rivergate-audit-signing-key
   auditSigningKey: audit_signing_key
+rootKey:
+  provider: local
+  keyID: ""
+  keyVersion: 1
+  awsRegion: ""
+  retainedKeys: []
+  serviceAccountAnnotations: {}
 dynamicCredentialAllowedTargets: []
 audit:
   checkpointInterval: 5m
+osiris:
+  backup:
+    enabled: false
+    directory: /var/lib/rivergate/osiris-backups
+    keySecret: rivergate-osiris-backup-key
+    keyName: backup_key
+    interval: 24h
+    retention: 14
+    restoreDatabase: ""
+    existingClaim: ""
+    storageClassName: ""
+    accessModes: [ReadWriteMany]
+    size: 20Gi
 metrics:
   enabled: true
 ingress:

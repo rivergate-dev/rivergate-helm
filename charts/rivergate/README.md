@@ -4,15 +4,17 @@ This chart deploys the Rivergate API, background worker, migration job, and auth
 
 ## Required preparation
 
-1. Publish versioned application and dashboard images. The API image must contain `rivergate-api`, `rivergate-worker`, and `rivergate-migrate`; the dashboard image is built from `rivergate/dashboard/Dockerfile`.
+1. Publish versioned application and dashboard images. The API image contains `rivergate-api`, `rivergate-worker`, `rivergate-migrate`, and `rivergate-osiris-restore`; the dashboard image is built from `rivergate/dashboard/Dockerfile`.
 2. Provision PostgreSQL and Redis. Rivergate is configured for PostgreSQL `verify-full` and Redis TLS by default.
 3. Create a Kubernetes Secret named by `database.existingSecret`, with runtime `username`/`password` and a separately privileged migration `migration_username`/`migration_password`.
 4. Create the Redis Secret named by `redis.existingSecret` with its configured password key.
-5. Create the root-key Secret named by `keyMaterial.rootKeySecret`. It must contain the exact active marker and versioned root-key files expected by Rivergate's local key provider.
+5. For local root-key custody, create the root-key Secret named by `keyMaterial.rootKeySecret`. It must contain the active marker and versioned root-key files expected by Rivergate. To use AWS KMS, Google Cloud KMS or Azure Key Vault, configure `rootKey.provider`, `rootKey.keyID`, `rootKey.keyVersion`, and any retained references instead; grant access to the API and worker service accounts through their cloud workload identity annotations. Provider credentials do not belong in Helm values.
 6. Create the audit signing Secret named by `keyMaterial.auditSigningKeySecret` with the configured key name. Keep signing-key recovery material separately protected.
 7. Set `publicURL`, database/Redis hosts, image tags, TLS ingress settings, and any exact dynamic-credential `host:port` allowlist entries for the deployment.
 
 Do not pass passwords, root keys, or audit signing keys through `--set`, values files, ConfigMaps, or source control. Use Kubernetes Secret encryption at rest or an external secret/CSI provider. Root and signing-key Secret volumes are mounted only into non-root init containers, which copy the files into memory-backed volumes with the owner-only permissions required by Rivergate. The resulting root-key directory is mounted read-only to API and worker; the dashboard, migration job, and Operator do not receive root keys. The audit signing key is mounted read-only to the worker only. API, worker, migration, and dashboard use separate service accounts with Kubernetes API token automount disabled.
+
+For cloud root KMS providers, configure `rootKey.serviceAccountAnnotations` with the workload identity annotations required by your cluster and provider. `rootKey.retainedKeys` is serialized to `ROOT_KMS_RETAINED_KEYS`; retain old provider key references until all wrapped child keys have been rewrapped and recovery copies no longer need them. Follow the core [external root KMS guide](../../rivergate/docs/operations/external-root-kms.md) for AWS, Google Cloud and Azure permissions and identity setup.
 
 ## Install
 
@@ -31,6 +33,36 @@ When rotating the active root key, preserve all old versions required to unwrap 
 
 The dashboard image is built with `docker build -t rivergate-dashboard:dev ./rivergate/dashboard`. It serves static files and proxies `/api`, `/auth`, and `/health` to the internal API service, keeping browser sessions same-origin. Ingress TLS must terminate at the configured public URL. The API requires HTTPS for `worker.healthURL`; the worker health listener itself is plain HTTP, so leave this value empty unless an internal TLS proxy is configured. Do not expose the API, worker health, or metrics Services publicly. Metrics Services are ClusterIP and should be scraped only from an authorized monitoring namespace.
 
+## Optional OSIRIS backups
+
+OSIRIS filesystem backups are disabled by default. To enable them:
+
+1. Create a dedicated 32-byte random key and store it in a Kubernetes Secret, with Kubernetes Secret encryption at rest enabled. Do not pass it through Helm values:
+
+   ```sh
+   openssl rand -out /tmp/rivergate-osiris-backup-key 32
+   kubectl -n rivergate create secret generic rivergate-osiris-backup-key \
+     --from-file=backup_key=/tmp/rivergate-osiris-backup-key
+   rm /tmp/rivergate-osiris-backup-key
+   ```
+
+2. Configure a persistent storage class that supports `ReadWriteMany`, or provide an existing claim with read/write access to all API and worker Pods. The chart creates a PVC using the configured access modes when `existingClaim` is empty.
+3. Enable backups and configure the key Secret and schedule:
+
+   ```yaml
+   osiris:
+     backup:
+       enabled: true
+       keySecret: rivergate-osiris-backup-key
+       keyName: backup_key
+       interval: 24h
+       retention: 14
+       existingClaim: "" # or the name of a pre-provisioned RWX claim
+       restoreDatabase: "" # optional empty rivergate_restore_* database
+   ```
+
+The API and worker Pods copy the mounted key into a memory-backed volume with mode `0600` and share the private backup directory. If `restoreDatabase` is set, provision an isolated empty database created from `template0` and grant the runtime role object-creation rights there. Backups include encrypted PostgreSQL and sanitized configuration snapshots; root and audit signing key bytes remain separately held. The chart does not replicate backups to another failure domain or provide object storage.
+
 ## Current support boundary
 
-This chart is an initial deployment package, not a production-readiness claim. `helm lint` and `helm template` passed on 2026-12-05; no live Kubernetes installation has been exercised yet. External database/Redis failover, backup/restore, schema upgrade compatibility, network egress policy, metrics access policy, workload resource sizing, and recovery procedures must be reviewed and exercised for the target cluster before production use. It does not provision PostgreSQL/Redis, configure WORM audit export or notifications, or install the Kubernetes Operator.
+This chart is an initial deployment package, not a production-readiness claim. It can configure OSIRIS encrypted filesystem backups and isolated restore checks, but it does not provide cross-region replication, object-storage backup targets, external database/Redis failover, WORM audit export or notification delivery. Schema upgrade compatibility, network egress policy, metrics access, workload sizing, backup custody and recovery procedures must be reviewed and exercised for the target cluster before production use. The chart does not install the Kubernetes Operator.

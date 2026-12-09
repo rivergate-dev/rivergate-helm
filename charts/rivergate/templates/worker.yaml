@@ -30,6 +30,34 @@ spec:
       affinity:
         {{- toYaml .Values.affinity | nindent 8 }}
       initContainers:
+        {{- if .Values.osiris.backup.enabled }}
+        - name: prepare-osiris-backup-files
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command:
+            - /bin/sh
+            - -ec
+            - |
+              mkdir -p /prepared-backups/osiris-backups
+              chmod 0700 /prepared-backups/osiris-backups
+              cp -L /source-backup-key/{{ .Values.osiris.backup.keyName }} /prepared-backup-key/osiris_backup_key
+              chmod 0600 /prepared-backup-key/osiris_backup_key
+          securityContext:
+            runAsUser: 10001
+            runAsGroup: 10001
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: osiris-backups
+              mountPath: /prepared-backups
+            - name: osiris-backup-key-source
+              mountPath: /source-backup-key
+              readOnly: true
+            - name: osiris-backup-key
+              mountPath: /prepared-backup-key
+        {{- end }}
         - name: prepare-private-key-files
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
@@ -38,10 +66,12 @@ spec:
             - -ec
             - |
               mkdir /prepared-root-keys/root-keys
+              {{- if eq .Values.rootKey.provider "local" }}
               for source in /source-root-keys/*; do
                 [ -f "$source" ] || continue
                 cp -L "$source" "/prepared-root-keys/root-keys/${source##*/}"
               done
+              {{- end }}
               cp -L /source-audit-key/audit_signing_key /prepared-audit-key/audit_signing_key
               chmod 0700 /prepared-root-keys/root-keys
               find /prepared-root-keys/root-keys /prepared-audit-key -type f -exec chmod 0600 {} +
@@ -53,9 +83,11 @@ spec:
             capabilities:
               drop: [ALL]
           volumeMounts:
+            {{- if eq .Values.rootKey.provider "local" }}
             - name: root-key-source
               mountPath: /source-root-keys
               readOnly: true
+            {{- end }}
             - name: audit-signing-key-source
               mountPath: /source-audit-key
               readOnly: true
@@ -103,6 +135,14 @@ spec:
           securityContext:
             {{- toYaml .Values.containerSecurityContext | nindent 12 }}
           volumeMounts:
+            {{- if .Values.osiris.backup.enabled }}
+            - name: osiris-backups
+              mountPath: {{ .Values.osiris.backup.directory | quote }}
+            - name: osiris-backup-key
+              mountPath: /run/secrets/osiris_backup_key
+              subPath: osiris_backup_key
+              readOnly: true
+            {{- end }}
             - name: database-password
               mountPath: /run/secrets/database_password
               subPath: database_password
@@ -119,6 +159,22 @@ spec:
               subPath: audit_signing_key
               readOnly: true
       volumes:
+        {{- if .Values.osiris.backup.enabled }}
+        - name: osiris-backups
+          persistentVolumeClaim:
+            claimName: {{ default (printf "%s-osiris-backups" (include "rivergate.fullname" .)) .Values.osiris.backup.existingClaim }}
+        - name: osiris-backup-key
+          emptyDir:
+            medium: Memory
+            sizeLimit: 1Mi
+        - name: osiris-backup-key-source
+          secret:
+            secretName: {{ required "osiris.backup.keySecret is required when OSIRIS backups are enabled" .Values.osiris.backup.keySecret }}
+            defaultMode: 0440
+            items:
+              - key: {{ .Values.osiris.backup.keyName }}
+                path: {{ .Values.osiris.backup.keyName }}
+        {{- end }}
         - name: database-password
           secret:
             secretName: {{ required "database.existingSecret is required" .Values.database.existingSecret }}
@@ -137,6 +193,12 @@ spec:
           emptyDir:
             medium: Memory
             sizeLimit: 16Mi
+        {{- if eq .Values.rootKey.provider "local" }}
+        - name: root-key-source
+          secret:
+            secretName: {{ required "keyMaterial.rootKeySecret is required" .Values.keyMaterial.rootKeySecret }}
+            defaultMode: 0440
+        {{- end }}
         - name: audit-signing-key
           emptyDir:
             medium: Memory

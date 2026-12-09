@@ -20,5 +20,17 @@ data:
   REDIS_TLS: {{ .Values.redis.tls | quote }}
   REDIS_PASSWORD_FILE: /run/secrets/redis_password
   ROOT_KEY_DIR: /run/rivergate/root-keys
+  ROOT_KEY_PROVIDER: {{ .Values.rootKey.provider | quote }}
+  ROOT_KMS_KEY_ID: {{ .Values.rootKey.keyID | quote }}
+  ROOT_KMS_KEY_VERSION: {{ .Values.rootKey.keyVersion | quote }}
+  ROOT_KMS_AWS_REGION: {{ .Values.rootKey.awsRegion | quote }}
+  ROOT_KMS_RETAINED_KEYS: {{ .Values.rootKey.retainedKeys | toJson | quote }}
   DYNAMIC_CREDENTIAL_ALLOWED_TARGETS: {{ join "," .Values.dynamicCredentialAllowedTargets | quote }}
   AUDIT_CHECKPOINT_INTERVAL: {{ .Values.audit.checkpointInterval | quote }}
+  {{ if .Values.osiris.backup.enabled }}
+  OSIRIS_BACKUP_DIR: {{ .Values.osiris.backup.directory | quote }}
+  OSIRIS_BACKUP_KEY_FILE: /run/secrets/osiris_backup_key
+  OSIRIS_BACKUP_INTERVAL: {{ .Values.osiris.backup.interval | quote }}
+  OSIRIS_BACKUP_RETENTION: {{ .Values.osiris.backup.retention | quote }}
+  OSIRIS_RESTORE_DATABASE: {{ .Values.osiris.backup.restoreDatabase | quote }}
+  {{- end }}
